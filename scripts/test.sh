@@ -20,4 +20,6 @@ tool() { docker compose run --rm --no-deps -T -v "$PWD:/work:ro" "$@"; }
 echo "Service configuration"
 tool --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
 tool collector validate --config=/etc/otelcol-contrib/config.yaml
+tool loki -config.file=/etc/loki/loki.yml -verify-config
+tool tempo -config.file=/etc/tempo/tempo.yml -config.verify=true
 echo "All tests passed."

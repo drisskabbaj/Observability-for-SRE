@@ -11,8 +11,16 @@ processors:
     spike_limit_mib: 50
 
 exporters:
-  debug:
-    verbosity: normal
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+    sending_queue:
+      batch:
+        flush_timeout: 1s
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    sending_queue:
+      batch:
+        flush_timeout: 1s
 
 extensions:
   health_check:
@@ -32,8 +40,8 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter]
-      exporters: [debug]
+      exporters: [otlp_http/tempo]
     logs:
       receivers: [otlp]
       processors: [memory_limiter]
-      exporters: [debug]
+      exporters: [otlp_http/loki]
