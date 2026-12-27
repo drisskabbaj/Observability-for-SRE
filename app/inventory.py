@@ -10,7 +10,9 @@ CATALOGUE = {
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Inventory service")
+    observed = telemetry.Telemetry("inventory")
+    app = FastAPI(title="Inventory service", lifespan=observed.lifespan)
+    app.state.telemetry = observed
 
     @app.get("/stock/{sku}")
     async def get_stock(sku: str):
@@ -28,7 +30,7 @@ def create_app() -> FastAPI:
         return {"status": "ready"}
 
     telemetry.start_series("inventory", "/stock/{sku}", (200, 404, 500))
-    telemetry.instrument(app, "inventory")
+    observed.instrument(app)
     return app
 
 

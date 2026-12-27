@@ -13,6 +13,13 @@ x-app: &app
   init: true
   read_only: true
 
+x-otel: &otel
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+  OTEL_EXPORTER_OTLP_TIMEOUT: "3"
+  OTEL_BSP_SCHEDULE_DELAY: "1000"
+  OTEL_BLRP_SCHEDULE_DELAY: "1000"
+  PROMETHEUS_DISABLE_CREATED_SERIES: "true"
+
 services:
   api:
     <<: *app
@@ -21,7 +28,7 @@ services:
       context: .
       dockerfile: app/Dockerfile
     environment:
-      PROMETHEUS_DISABLE_CREATED_SERIES: "true"
+      <<: *otel
       INVENTORY_URL: http://inventory:8001
       INVENTORY_TIMEOUT_SECONDS: ${INVENTORY_TIMEOUT_SECONDS:-1.0}
     ports:
@@ -39,7 +46,7 @@ services:
     <<: *app
     command: ["uvicorn", "inventory:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1", "--no-access-log"]
     environment:
-      PROMETHEUS_DISABLE_CREATED_SERIES: "true"
+      <<: *otel
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8001/healthz', timeout=2)"]
       interval: 5s
@@ -59,6 +66,13 @@ services:
     volumes:
       - ./observability/prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
+
+  collector:
+    <<: *hardening
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./observability/otel/collector.yml:/etc/otelcol-contrib/config.yaml:ro
 
 volumes:
   prometheus-data:
