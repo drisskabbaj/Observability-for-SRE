@@ -1,14 +1,17 @@
 name: observability-for-sre
 
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
 x-app: &app
+  <<: *hardening
   image: observability-for-sre/app:local
   # Only the api service builds the shared image. Parallel builds of one tag can collide.
   pull_policy: never
   init: true
   read_only: true
-  restart: unless-stopped
-  security_opt: ["no-new-privileges:true"]
-  cap_drop: [ALL]
 
 services:
   api:
@@ -18,6 +21,7 @@ services:
       context: .
       dockerfile: app/Dockerfile
     environment:
+      PROMETHEUS_DISABLE_CREATED_SERIES: "true"
       INVENTORY_URL: http://inventory:8001
       INVENTORY_TIMEOUT_SECONDS: ${INVENTORY_TIMEOUT_SECONDS:-1.0}
     ports:
@@ -34,8 +38,27 @@ services:
   inventory:
     <<: *app
     command: ["uvicorn", "inventory:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1", "--no-access-log"]
+    environment:
+      PROMETHEUS_DISABLE_CREATED_SERIES: "true"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8001/healthz', timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 5
+
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=35d
+      - --storage.tsdb.retention.size=5GB
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+
+volumes:
+  prometheus-data:

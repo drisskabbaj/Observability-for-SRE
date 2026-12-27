@@ -13,4 +13,10 @@ echo "Files and scripts"
 docker compose config --quiet
 .venv/bin/yamllint --strict .
 .venv/bin/shellcheck scripts/*.sh
+
+# Each tool checks its own configuration with the image the stack uses.
+tool() { docker compose run --rm --no-deps -T -v "$PWD:/work:ro" "$@"; }
+
+echo "Service configuration"
+tool --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
 echo "All tests passed."
