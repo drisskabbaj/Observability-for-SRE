@@ -1,0 +1,16 @@
+# "> 0" on the denominator removes the series when there is no traffic.
+groups:
+  - name: live-indicators
+    rules:
+      - record: service:http_requests:rate1m
+        expr: sum by (service) (rate(http_requests_total{route!~"/healthz|/readyz|/metrics|unmatched"}[1m]))
+      - record: service:http_error_ratio:rate1m
+        expr: |
+          sum by (service) (rate(http_requests_total{route!~"/healthz|/readyz|/metrics|unmatched",status=~"5.."}[1m]))
+          /
+          (sum by (service) (rate(http_requests_total{route!~"/healthz|/readyz|/metrics|unmatched",status=~"2..|5.."}[1m])) > 0)
+      - record: service:http_latency_p95_seconds:rate1m
+        expr: |
+          histogram_quantile(0.95, sum by (service, le) (
+            rate(http_request_duration_seconds_bucket{route!~"/healthz|/readyz|/metrics|unmatched",status=~"2..|5.."}[1m])
+          )) >= 0

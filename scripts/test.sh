@@ -12,6 +12,9 @@ echo "Service tests"
 echo "Files and scripts"
 docker compose config --quiet
 .venv/bin/yamllint --strict .
+for file in observability/grafana/dashboards/*.json; do
+  python3 -m json.tool "$file" >/dev/null
+done
 .venv/bin/shellcheck scripts/*.sh
 
 # Each tool checks its own configuration with the image the stack uses.

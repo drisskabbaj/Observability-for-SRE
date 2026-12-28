@@ -3,6 +3,9 @@ global:
   scrape_timeout: 3s
   evaluation_interval: 5s
 
+rule_files:
+  - recording.yml
+
 scrape_configs:
   - job_name: stock-api
     static_configs:
