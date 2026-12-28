@@ -40,6 +40,8 @@ Each stateful service has its own named volume.
 | Loki | 7 days |
 | Tempo | 7 days |
 
+Prometheus keeps more than 30 days so that the objective window can fill. If the 5 GB limit is reached first, the window is shorter. The **Collected history** panel shows the real period.
+
 ## Network
 
 Only the API, Grafana and Prometheus publish ports, all on `127.0.0.1`. Inventory, the Collector, Loki and Tempo are reachable only inside the Compose network.

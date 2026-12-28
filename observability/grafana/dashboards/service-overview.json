@@ -38,7 +38,14 @@
   "annotations": {
     "list": []
   },
-  "links": [],
+  "links": [
+    {
+      "type": "link",
+      "title": "Reliability",
+      "url": "/d/reliability",
+      "keepTime": false
+    }
+  ],
   "panels": [
     {
       "id": 1,

@@ -14,19 +14,23 @@ flowchart LR
     collector --> loki[Loki]
     prometheus[Prometheus] -- scrapes --> api
     prometheus -- scrapes --> inventory
+    grafana[Grafana] --> prometheus
+    grafana --> loki
+    grafana --> tempo
 ```
 
 | Component | Responsibility |
 | --- | --- |
 | FastAPI services | Answer stock requests and report metrics, logs and traces that share one trace ID |
-| Prometheus | Collect request metrics from both services |
+| Prometheus | Measure availability and latency objectives and evaluate burn-rate alerts |
 | OpenTelemetry Collector, Loki and Tempo | Receive and store logs and traces |
+| Grafana | Show the dashboards and link each error log to its trace |
 
 The [architecture notes](docs/architecture.md) explain the design decisions.
 
 ## Requirements
 
-Docker with Compose v2, Bash, GNU Make, curl and Python 3.11 or later with `venv`.
+Docker with Compose v2, Bash, GNU Make, curl and Python 3.11 or later with `venv`. Plan for about 4 GB of free memory and 8 GB of free disk space.
 
 **Ubuntu or Debian:** install [Docker Engine](https://docs.docker.com/engine/install/), then:
 
@@ -49,9 +53,11 @@ curl http://localhost:8000/api/stock/KB-1001
 {"sku":"KB-1001","name":"Mechanical keyboard","quantity":42}
 ```
 
-The first `make up` downloads the images. An unknown SKU returns 404. Any valid SKU returns 503 while inventory is stopped.
+The first `make up` downloads the images and creates `.env` with random local passwords. An unknown SKU returns 404. Any valid SKU returns 503 while inventory is stopped.
 
-## Try an outage
+## Find a failed request
+
+Open <http://localhost:3000> and sign in as `admin` with `GRAFANA_ADMIN_PASSWORD` from `.env`. Then cause a failure:
 
 ```bash
 docker compose stop inventory
@@ -59,22 +65,16 @@ curl -i http://localhost:8000/api/stock/KB-1001
 docker compose start inventory
 ```
 
-The request returns 503 while inventory is stopped. The API itself stays up.
+Go to **Dashboards > Stock API > Service overview**.
 
-Open <http://localhost:9090> and run this query. The failed call is counted as `connection_error`:
-
-```promql
-sum by (outcome) (increase(dependency_requests_total[5m]))
-```
-
-Logs and traces are already stored. Grafana, to look at them, comes next.
+In **Recent errors**, expand the 503 line and select **Open trace**. The trace has a failed client span and no inventory span, because the request never arrived.
 
 ## Commands
 
 | Command | Effect |
 | --- | --- |
 | `make up` | Start the stack, wait until it is ready and print the local URLs |
-| `make test` | Run service tests and configuration checks |
+| `make test` | Run service tests, configuration checks and alert rule tests |
 | `make down` | Stop everything and keep the data |
 
 To delete all collected data:
@@ -83,10 +83,17 @@ To delete all collected data:
 docker compose down --volumes
 ```
 
+## Objectives
+
+The targets are 99.9% availability and 99% of requests within 300 ms, both over 30 days. They are lab targets, not measured results. The [SLO document](docs/slo.md) defines them.
+
 ## Limits
 
 - This is a local lab, not a production deployment. Everything runs on one machine with one copy of each service.
 - Traffic inside the Compose network is not encrypted, and Prometheus has no login. Published ports are bound to loopback for that reason.
+- Requests that never reach the API are not counted in the objectives.
+- After an outage, the longer burn-rate alerts can stay active for hours because their windows still contain the outage.
+- Alerts are visible in Prometheus but are not sent anywhere yet.
 - Every trace is kept, which would be too expensive under real traffic.
 
 [MIT license](LICENSE)
