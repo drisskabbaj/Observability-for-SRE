@@ -1,11 +1,12 @@
 rule_files:
   - ../observability/prometheus/recording.yml
+  - ../observability/prometheus/alerts.yml
 
 evaluation_interval: 15s
 
 # Traffic is 10 requests per second unless a test says otherwise: +150 per 15 seconds.
 tests:
-  - name: Zero traffic gives no data
+  - name: Zero traffic gives no data and no SLO alert
     interval: 15s
     input_series:
       - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
@@ -26,6 +27,9 @@ tests:
       - expr: service:http_error_ratio:rate1m
         eval_time: 1h
         exp_samples: []
+    alert_rule_test:
+      - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h, exp_alerts: []}
+      - {alertname: StockApiLatencyBurnFast, eval_time: 1h, exp_alerts: []}
 
   - name: Healthy traffic keeps the full budget
     interval: 15s
@@ -58,6 +62,10 @@ tests:
         exp_samples:
           - labels: '{service="stock-api"}'
             value: 10
+    alert_rule_test:
+      - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h, exp_alerts: []}
+      - {alertname: StockApiAvailabilityBurnSlow, eval_time: 1h, exp_alerts: []}
+      - {alertname: StockApiLatencyBurnFast, eval_time: 1h, exp_alerts: []}
 
   - name: A counter reset is not an outage
     interval: 15s
@@ -77,6 +85,8 @@ tests:
         exp_samples:
           - labels: '{service="stock-api"}'
             value: 1
+    alert_rule_test:
+      - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h, exp_alerts: []}
 
   - name: Client errors are not eligible
     interval: 15s
@@ -92,14 +102,14 @@ tests:
           - labels: 'slo:bad_ratio:rate1h{slo="availability"}'
             value: 0
 
-  # 2% errors is 20 times the allowed 0.1%.
-  - name: Sustained errors overspend the budget
+  # 2% errors is 20 times the allowed 0.1%. Errors stop after one hour.
+  - name: Sustained errors fire the fast alert, which clears after recovery
     interval: 15s
     input_series:
       - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
-        values: "0+147x240"
+        values: "0+147x240 35430+150x80"
       - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
-        values: "0+3x240"
+        values: "0+3x240 720x80"
     promql_expr_test:
       - expr: round(slo:burn_rate:1h{slo="availability"}, 0.01)
         eval_time: 1h
@@ -112,3 +122,103 @@ tests:
         exp_samples:
           - labels: '{slo="availability"}'
             value: -19
+    alert_rule_test:
+      - alertname: StockApiAvailabilityBurnFast
+        eval_time: 1h
+        exp_alerts:
+          - exp_labels: {severity: critical, service: stock-api, slo: availability}
+            exp_annotations:
+              summary: Stock API availability budget is burning at 20.0 times the allowed rate
+              description: The 1h and 5m windows both exceed 14.4. Sustained, this uses 2% of the 30-day budget in one hour.
+      - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h10m, exp_alerts: []}
+
+  # 1 failure in 40 requests is 2.5%, or 25 times the allowed rate, but only 40 requests.
+  - name: One failure in light traffic does not page
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0x220 0+2x20"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
+        values: "0x230 1x10"
+    promql_expr_test:
+      - expr: slo:burn_rate:1h{slo="availability"} > bool 14.4
+        eval_time: 1h
+        exp_samples:
+          - labels: '{slo="availability"}'
+            value: 1
+    alert_rule_test:
+      - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h, exp_alerts: []}
+
+  # 20% of successful responses take longer than 300 ms: 20 times the allowed 1%.
+  - name: Slow successes burn the latency budget only
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+150x240"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
+        values: "0x240"
+      - series: 'http_request_duration_seconds_bucket{service="stock-api",method="GET",route="/api/stock/{sku}",status="200",le="0.3"}'
+        values: "0+120x240"
+      - series: 'http_request_duration_seconds_count{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+150x240"
+    alert_rule_test:
+      - alertname: StockApiLatencyBurnFast
+        eval_time: 1h
+        exp_alerts:
+          - exp_labels: {severity: critical, service: stock-api, slo: latency}
+            exp_annotations:
+              summary: Stock API latency budget is burning at 20.0 times the allowed rate
+              description: The 1h and 5m windows both exceed 14.4. Sustained, this uses 2% of the 30-day budget in one hour.
+      - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h, exp_alerts: []}
+
+  # 0.8% errors is 8 times the allowed rate: above the medium and slow pairs, below the fast one.
+  - name: A slower burn fires the medium and slow alerts
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+595.2x480"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
+        values: "0+4.8x480"
+    promql_expr_test:
+      - expr: count(ALERTS{alertname=~"StockApiAvailability.*",alertstate="firing"}) by (alertname)
+        eval_time: 8h
+        exp_samples:
+          - labels: '{alertname="StockApiAvailabilityBurnMedium"}'
+            value: 1
+          - labels: '{alertname="StockApiAvailabilityBurnSlow"}'
+            value: 1
+
+  - name: A target that goes down fires, then clears
+    interval: 15s
+    input_series:
+      - series: 'up{job="inventory",instance="inventory:8001"}'
+        values: "1x8 0x8 1x8"
+      - series: 'up{job="stock-api",instance="api:8000"}'
+        values: "1x26"
+    alert_rule_test:
+      - {alertname: TargetDown, eval_time: 1m, exp_alerts: []}
+      - alertname: TargetDown
+        eval_time: 4m
+        exp_alerts:
+          - exp_labels: {severity: critical, service: inventory, job: inventory, instance: "inventory:8001"}
+            exp_annotations:
+              summary: Prometheus cannot scrape inventory
+              description: inventory:8001 has failed every scrape for 30 seconds.
+      - {alertname: TargetDown, eval_time: 6m, exp_alerts: []}
+
+  - name: An expected target that disappears is reported
+    interval: 15s
+    input_series:
+      - series: 'up{job="stock-api",instance="api:8000"}'
+        values: "1x40"
+      - series: 'up{job="inventory",instance="inventory:8001"}'
+        values: "1x4 stale"
+    alert_rule_test:
+      - {alertname: TargetMissing, eval_time: 1m, exp_alerts: []}
+      - alertname: TargetMissing
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {severity: critical, service: inventory, job: inventory}
+            exp_annotations:
+              summary: Prometheus has no inventory target
+              description: The target is not in the scrape configuration, so TargetDown cannot fire for it.

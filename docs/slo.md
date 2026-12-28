@@ -18,7 +18,7 @@ Both objectives cover `GET /api/stock/{sku}` on the public API.
 - Client errors are not eligible. An unknown SKU is a correct answer.
 - A 5xx counts against both objectives. A fast error is not a good response.
 - Latency uses the 0.3 second histogram bucket, which gives an exact count. The p95 on the dashboard is an estimate for diagnosis.
-- Requests that never reach the API are not counted, for example when the API itself is down. Measuring it properly needs a probe outside the service.
+- Requests that never reach the API are not counted, for example when the API itself is down. `TargetDown` covers that case. Measuring it properly needs a probe outside the service.
 
 ## Calculations
 
@@ -41,3 +41,17 @@ The API receives 1,000,000 eligible requests in 30 days, and 400 return a 5xx.
 - Error budget: 0.1% of 1,000,000 = 1,000 failed requests
 - Burn rate: 0.04% / 0.1% = 0.4
 - Budget remaining: 1 - 0.4 = 60%, or 600 more failures
+
+## Burn-rate alerts
+
+| Alert | Long window | Short window | Threshold | Minimum requests | Severity |
+| --- | --- | --- | --- | --- | --- |
+| Fast | 1 hour | 5 minutes | 14.4 | 100 in 1 hour | Critical |
+| Medium | 6 hours | 30 minutes | 6 | 200 in 6 hours | Critical |
+| Slow | 3 days | 6 hours | 1 | 1,000 in 3 days | Warning |
+
+The thresholds come from the [Google SRE Workbook](https://sre.google/workbook/alerting-on-slos/). A rate of 14.4 for one hour uses 2% of a 30-day budget: 14.4 / 720 hours.
+
+The long window shows that the problem matters. The short window shows that it is still happening, so the alert clears soon after recovery.
+
+**Low traffic.** With 20 requests in an hour, one failure is a burn rate of 50. The minimum request counts stop that from paging anyone. The cost is that a full outage in very light traffic does not trigger these alerts, so `TargetDown` works without traffic.

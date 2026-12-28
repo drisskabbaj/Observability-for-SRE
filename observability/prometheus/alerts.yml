@@ -1,0 +1,101 @@
+# The burn-rate pairs follow the multiwindow method in the Google SRE Workbook.
+# The minimum request counts stop a single failure in light traffic from paging.
+groups:
+  - name: slo-burn-rate
+    rules:
+      - alert: StockApiAvailabilityBurnFast
+        expr: |
+          slo:burn_rate:1h{slo="availability"} > 14.4
+          and slo:burn_rate:5m{slo="availability"} > 14.4
+          and on () slo:eligible_requests:increase1h >= 100
+        labels:
+          severity: critical
+          service: stock-api
+        annotations:
+          summary: "Stock API availability budget is burning at {{ $value | printf \"%.1f\" }} times the allowed rate"
+          description: "The 1h and 5m windows both exceed 14.4. Sustained, this uses 2% of the 30-day budget in one hour."
+      - alert: StockApiAvailabilityBurnMedium
+        expr: |
+          slo:burn_rate:6h{slo="availability"} > 6
+          and slo:burn_rate:30m{slo="availability"} > 6
+          and on () slo:eligible_requests:increase6h >= 200
+        labels:
+          severity: critical
+          service: stock-api
+        annotations:
+          summary: "Stock API availability budget is burning at {{ $value | printf \"%.1f\" }} times the allowed rate"
+          description: "The 6h and 30m windows both exceed 6. Sustained, this uses 5% of the 30-day budget in six hours."
+      - alert: StockApiAvailabilityBurnSlow
+        expr: |
+          slo:burn_rate:3d{slo="availability"} > 1
+          and slo:burn_rate:6h{slo="availability"} > 1
+          and on () slo:eligible_requests:increase3d >= 1000
+        labels:
+          severity: warning
+          service: stock-api
+        annotations:
+          summary: "Stock API availability budget is burning at {{ $value | printf \"%.1f\" }} times the allowed rate"
+          description: "The 3d and 6h windows both exceed 1. Sustained, this uses 10% of the 30-day budget in three days."
+      - alert: StockApiLatencyBurnFast
+        expr: |
+          slo:burn_rate:1h{slo="latency"} > 14.4
+          and slo:burn_rate:5m{slo="latency"} > 14.4
+          and on () slo:eligible_requests:increase1h >= 100
+        labels:
+          severity: critical
+          service: stock-api
+        annotations:
+          summary: "Stock API latency budget is burning at {{ $value | printf \"%.1f\" }} times the allowed rate"
+          description: "The 1h and 5m windows both exceed 14.4. Sustained, this uses 2% of the 30-day budget in one hour."
+      - alert: StockApiLatencyBurnMedium
+        expr: |
+          slo:burn_rate:6h{slo="latency"} > 6
+          and slo:burn_rate:30m{slo="latency"} > 6
+          and on () slo:eligible_requests:increase6h >= 200
+        labels:
+          severity: critical
+          service: stock-api
+        annotations:
+          summary: "Stock API latency budget is burning at {{ $value | printf \"%.1f\" }} times the allowed rate"
+          description: "The 6h and 30m windows both exceed 6. Sustained, this uses 5% of the 30-day budget in six hours."
+      - alert: StockApiLatencyBurnSlow
+        expr: |
+          slo:burn_rate:3d{slo="latency"} > 1
+          and slo:burn_rate:6h{slo="latency"} > 1
+          and on () slo:eligible_requests:increase3d >= 1000
+        labels:
+          severity: warning
+          service: stock-api
+        annotations:
+          summary: "Stock API latency budget is burning at {{ $value | printf \"%.1f\" }} times the allowed rate"
+          description: "The 3d and 6h windows both exceed 1. Sustained, this uses 10% of the 30-day budget in three days."
+
+  - name: targets
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.job }}"
+          description: "{{ $labels.instance }} has failed every scrape for 30 seconds."
+      - alert: TargetMissing
+        expr: absent(up{job="stock-api"})
+        for: 2m
+        labels:
+          severity: critical
+          service: stock-api
+        annotations:
+          summary: "Prometheus has no stock-api target"
+          description: "The target is not in the scrape configuration, so TargetDown cannot fire for it."
+      - alert: TargetMissing
+        expr: absent(up{job="inventory"})
+        for: 2m
+        labels:
+          severity: critical
+          service: inventory
+        annotations:
+          summary: "Prometheus has no inventory target"
+          description: "The target is not in the scrape configuration, so TargetDown cannot fire for it."
