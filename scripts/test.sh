@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the service tests and configuration checks.
+# Runs the service tests, configuration checks and recording rule tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,4 +25,7 @@ tool --entrypoint promtool prometheus check config /etc/prometheus/prometheus.ym
 tool collector validate --config=/etc/otelcol-contrib/config.yaml
 tool loki -config.file=/etc/loki/loki.yml -verify-config
 tool tempo -config.file=/etc/tempo/tempo.yml -config.verify=true
+
+echo "Recording rules"
+tool -w /work/tests --entrypoint promtool prometheus test rules rules.test.yml
 echo "All tests passed."

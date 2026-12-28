@@ -1,3 +1,6 @@
+# Objectives apply to the public stock route only.
+# Eligible events are completed 2xx and 5xx responses. Good events are 2xx responses,
+# and for latency only those in the 0.3 second bucket. A 5xx therefore counts against both.
 # "> 0" on the denominator removes the series when there is no traffic.
 groups:
   - name: live-indicators
@@ -14,3 +17,129 @@ groups:
           histogram_quantile(0.95, sum by (service, le) (
             rate(http_request_duration_seconds_bucket{route!~"/healthz|/readyz|/metrics|unmatched",status=~"2..|5.."}[1m])
           )) >= 0
+
+  - name: slo-targets
+    rules:
+      - record: slo:target:ratio
+        expr: vector(0.999)
+        labels:
+          slo: availability
+      - record: slo:target:ratio
+        expr: vector(0.99)
+        labels:
+          slo: latency
+
+  - name: slo-short-windows
+    interval: 15s
+    rules:
+      - record: slo:bad_ratio:rate5m
+        expr: |
+          1 - (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2.."}[5m])) or vector(0))
+          /
+          (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[5m])) > 0)
+        labels:
+          slo: availability
+      - record: slo:bad_ratio:rate5m
+        expr: |
+          1 - (sum(rate(http_request_duration_seconds_bucket{service="stock-api",route="/api/stock/{sku}",status=~"2..",le="0.3"}[5m])) or vector(0))
+          /
+          (sum(rate(http_request_duration_seconds_count{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[5m])) > 0)
+        labels:
+          slo: latency
+      - record: slo:burn_rate:5m
+        expr: slo:bad_ratio:rate5m / on (slo) (1 - slo:target:ratio)
+      - record: slo:bad_ratio:rate30m
+        expr: |
+          1 - (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2.."}[30m])) or vector(0))
+          /
+          (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[30m])) > 0)
+        labels:
+          slo: availability
+      - record: slo:bad_ratio:rate30m
+        expr: |
+          1 - (sum(rate(http_request_duration_seconds_bucket{service="stock-api",route="/api/stock/{sku}",status=~"2..",le="0.3"}[30m])) or vector(0))
+          /
+          (sum(rate(http_request_duration_seconds_count{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[30m])) > 0)
+        labels:
+          slo: latency
+      - record: slo:burn_rate:30m
+        expr: slo:bad_ratio:rate30m / on (slo) (1 - slo:target:ratio)
+      - record: slo:bad_ratio:rate1h
+        expr: |
+          1 - (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2.."}[1h])) or vector(0))
+          /
+          (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[1h])) > 0)
+        labels:
+          slo: availability
+      - record: slo:bad_ratio:rate1h
+        expr: |
+          1 - (sum(rate(http_request_duration_seconds_bucket{service="stock-api",route="/api/stock/{sku}",status=~"2..",le="0.3"}[1h])) or vector(0))
+          /
+          (sum(rate(http_request_duration_seconds_count{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[1h])) > 0)
+        labels:
+          slo: latency
+      - record: slo:burn_rate:1h
+        expr: slo:bad_ratio:rate1h / on (slo) (1 - slo:target:ratio)
+      - record: slo:eligible_requests:increase1h
+        expr: sum(increase(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[1h]))
+      - record: slo:bad_ratio:rate6h
+        expr: |
+          1 - (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2.."}[6h])) or vector(0))
+          /
+          (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[6h])) > 0)
+        labels:
+          slo: availability
+      - record: slo:bad_ratio:rate6h
+        expr: |
+          1 - (sum(rate(http_request_duration_seconds_bucket{service="stock-api",route="/api/stock/{sku}",status=~"2..",le="0.3"}[6h])) or vector(0))
+          /
+          (sum(rate(http_request_duration_seconds_count{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[6h])) > 0)
+        labels:
+          slo: latency
+      - record: slo:burn_rate:6h
+        expr: slo:bad_ratio:rate6h / on (slo) (1 - slo:target:ratio)
+      - record: slo:eligible_requests:increase6h
+        expr: sum(increase(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[6h]))
+
+  - name: slo-long-windows
+    interval: 1m
+    rules:
+      - record: slo:bad_ratio:rate3d
+        expr: |
+          1 - (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2.."}[3d])) or vector(0))
+          /
+          (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[3d])) > 0)
+        labels:
+          slo: availability
+      - record: slo:bad_ratio:rate3d
+        expr: |
+          1 - (sum(rate(http_request_duration_seconds_bucket{service="stock-api",route="/api/stock/{sku}",status=~"2..",le="0.3"}[3d])) or vector(0))
+          /
+          (sum(rate(http_request_duration_seconds_count{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[3d])) > 0)
+        labels:
+          slo: latency
+      - record: slo:burn_rate:3d
+        expr: slo:bad_ratio:rate3d / on (slo) (1 - slo:target:ratio)
+      - record: slo:eligible_requests:increase3d
+        expr: sum(increase(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[3d]))
+      - record: slo:bad_ratio:rate30d
+        expr: |
+          1 - (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2.."}[30d])) or vector(0))
+          /
+          (sum(rate(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[30d])) > 0)
+        labels:
+          slo: availability
+      - record: slo:bad_ratio:rate30d
+        expr: |
+          1 - (sum(rate(http_request_duration_seconds_bucket{service="stock-api",route="/api/stock/{sku}",status=~"2..",le="0.3"}[30d])) or vector(0))
+          /
+          (sum(rate(http_request_duration_seconds_count{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[30d])) > 0)
+        labels:
+          slo: latency
+      - record: slo:burn_rate:30d
+        expr: slo:bad_ratio:rate30d / on (slo) (1 - slo:target:ratio)
+      - record: slo:eligible_requests:increase30d
+        expr: sum(increase(http_requests_total{service="stock-api",route="/api/stock/{sku}",status=~"2..|5.."}[30d]))
+      # Left unclamped: a negative value means the budget is overspent.
+      - record: slo:error_budget_remaining:ratio30d
+        expr: 1 - slo:burn_rate:30d

@@ -1,0 +1,114 @@
+rule_files:
+  - ../observability/prometheus/recording.yml
+
+evaluation_interval: 15s
+
+# Traffic is 10 requests per second unless a test says otherwise: +150 per 15 seconds.
+tests:
+  - name: Zero traffic gives no data
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0x260"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
+        values: "0x260"
+      - series: 'http_request_duration_seconds_bucket{service="stock-api",method="GET",route="/api/stock/{sku}",status="200",le="0.3"}'
+        values: "0x260"
+      - series: 'http_request_duration_seconds_count{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0x260"
+    promql_expr_test:
+      - expr: slo:bad_ratio:rate5m
+        eval_time: 1h
+        exp_samples: []
+      - expr: slo:error_budget_remaining:ratio30d
+        eval_time: 1h
+        exp_samples: []
+      - expr: service:http_error_ratio:rate1m
+        eval_time: 1h
+        exp_samples: []
+
+  - name: Healthy traffic keeps the full budget
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+150x260"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
+        values: "0x260"
+      - series: 'http_request_duration_seconds_bucket{service="stock-api",method="GET",route="/api/stock/{sku}",status="200",le="0.3"}'
+        values: "0+150x260"
+      - series: 'http_request_duration_seconds_count{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+150x260"
+    promql_expr_test:
+      - expr: slo:bad_ratio:rate1h
+        eval_time: 1h
+        exp_samples:
+          - labels: 'slo:bad_ratio:rate1h{slo="availability"}'
+            value: 0
+          - labels: 'slo:bad_ratio:rate1h{slo="latency"}'
+            value: 0
+      - expr: slo:error_budget_remaining:ratio30d
+        eval_time: 1h
+        exp_samples:
+          - labels: 'slo:error_budget_remaining:ratio30d{slo="availability"}'
+            value: 1
+          - labels: 'slo:error_budget_remaining:ratio30d{slo="latency"}'
+            value: 1
+      - expr: round(service:http_requests:rate1m, 0.01)
+        eval_time: 1h
+        exp_samples:
+          - labels: '{service="stock-api"}'
+            value: 10
+
+  - name: A counter reset is not an outage
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+150x120 0+150x120"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
+        values: "0x241"
+    promql_expr_test:
+      - expr: slo:bad_ratio:rate1h{slo="availability"}
+        eval_time: 1h
+        exp_samples:
+          - labels: 'slo:bad_ratio:rate1h{slo="availability"}'
+            value: 0
+      - expr: service:http_requests:rate1m >= bool 0
+        eval_time: 30m15s
+        exp_samples:
+          - labels: '{service="stock-api"}'
+            value: 1
+
+  - name: Client errors are not eligible
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+150x240"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="404"}'
+        values: "0+450x240"
+    promql_expr_test:
+      - expr: slo:bad_ratio:rate1h{slo="availability"}
+        eval_time: 1h
+        exp_samples:
+          - labels: 'slo:bad_ratio:rate1h{slo="availability"}'
+            value: 0
+
+  # 2% errors is 20 times the allowed 0.1%.
+  - name: Sustained errors overspend the budget
+    interval: 15s
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+147x240"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
+        values: "0+3x240"
+    promql_expr_test:
+      - expr: round(slo:burn_rate:1h{slo="availability"}, 0.01)
+        eval_time: 1h
+        exp_samples:
+          - labels: '{slo="availability"}'
+            value: 20
+      # Overspending stays visible as a negative number.
+      - expr: round(slo:error_budget_remaining:ratio30d{slo="availability"}, 0.01)
+        eval_time: 1h
+        exp_samples:
+          - labels: '{slo="availability"}'
+            value: -19

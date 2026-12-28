@@ -28,7 +28,7 @@ Metrics do not pass through the Collector, so a Collector failure does not hide 
 
 **Failed calls.** When inventory is stopped, a trace has an API server span and a failed client span. It has no inventory span because nothing received the request. That gap is evidence, not lost data.
 
-**Health checks** and scrapes create no spans or logs.
+**Health checks** and scrapes create no spans or logs and are left out of the objectives.
 
 ## Storage
 
