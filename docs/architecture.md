@@ -42,4 +42,4 @@ Each stateful service has its own named volume.
 
 ## Network
 
-Only the API and Prometheus publish ports, both on `127.0.0.1`. Inventory, the Collector, Loki and Tempo are reachable only inside the Compose network.
+Only the API, Grafana and Prometheus publish ports, all on `127.0.0.1`. Inventory, the Collector, Loki and Tempo are reachable only inside the Compose network.
