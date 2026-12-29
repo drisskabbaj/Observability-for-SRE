@@ -26,7 +26,7 @@ flowchart LR
 | Prometheus and Alertmanager | Measure availability and latency objectives, then send burn-rate alerts |
 | OpenTelemetry Collector, Loki and Tempo | Receive and store logs and traces |
 | Grafana | Show the dashboards and link each error log to its trace |
-| k6 | Generate traffic |
+| k6 and Bash | Generate traffic and run the outage drill |
 
 The [architecture notes](docs/architecture.md) explain the design decisions.
 
@@ -79,12 +79,13 @@ In **Recent errors**, expand the 503 line and select **Open trace**. The trace h
 | `make test` | Run service tests, configuration checks and alert rule tests |
 | `make verify` | Follow one real request through metrics, logs, traces and Grafana |
 | `make load` | Run a one-minute k6 baseline and save the result in `artifacts/` |
+| `make incident` | Stop inventory under traffic, check the alert, log and trace, restart it and write a report in `artifacts/` |
 | `make down` | Stop everything and keep the data |
 
 To delete all collected data:
 
 ```bash
-docker compose --profile load down --volumes
+docker compose --profile load --profile incident down --volumes
 ```
 
 ## Objectives
@@ -96,7 +97,7 @@ The targets are 99.9% availability and 99% of requests within 300 ms, both over 
 - This is a local lab, not a production deployment. Everything runs on one machine with one copy of each service.
 - Traffic inside the Compose network is not encrypted, and Prometheus and Alertmanager have no login. Published ports are bound to loopback for that reason.
 - Requests that never reach the API are not counted in the objectives.
-- After an outage, the longer burn-rate alerts can stay active for hours because their windows still contain the outage.
+- After a drill, the longer burn-rate alerts can stay active for hours because their windows still contain the outage.
 - The webhook keeps notifications in memory only. A real service would page someone.
 - Every trace is kept, which would be too expensive under real traffic.
 

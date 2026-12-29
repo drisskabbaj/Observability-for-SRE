@@ -99,3 +99,19 @@ groups:
         annotations:
           summary: "Prometheus has no inventory target"
           description: "The target is not in the scrape configuration, so TargetDown cannot fire for it."
+
+  # For the incident drill only. It uses a one-minute window and is not an SLO alert.
+  - name: lab
+    rules:
+      - alert: LabStockApiErrorsShortWindow
+        expr: |
+          service:http_error_ratio:rate1m{service="stock-api"} > 0.05
+          and service:http_requests:rate1m{service="stock-api"} > 0.5
+        for: 15s
+        labels:
+          severity: warning
+          service: stock-api
+          scope: lab
+        annotations:
+          summary: "Stock API is failing {{ $value | humanizePercentage }} of requests"
+          description: "The 5xx ratio over the last minute is above 5%. Check the inventory dependency first."

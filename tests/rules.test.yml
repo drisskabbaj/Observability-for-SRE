@@ -30,6 +30,7 @@ tests:
     alert_rule_test:
       - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h, exp_alerts: []}
       - {alertname: StockApiLatencyBurnFast, eval_time: 1h, exp_alerts: []}
+      - {alertname: LabStockApiErrorsShortWindow, eval_time: 1h, exp_alerts: []}
 
   - name: Healthy traffic keeps the full budget
     interval: 15s
@@ -66,6 +67,7 @@ tests:
       - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h, exp_alerts: []}
       - {alertname: StockApiAvailabilityBurnSlow, eval_time: 1h, exp_alerts: []}
       - {alertname: StockApiLatencyBurnFast, eval_time: 1h, exp_alerts: []}
+      - {alertname: LabStockApiErrorsShortWindow, eval_time: 1h, exp_alerts: []}
 
   - name: A counter reset is not an outage
     interval: 15s
@@ -187,6 +189,24 @@ tests:
             value: 1
           - labels: '{alertname="StockApiAvailabilityBurnSlow"}'
             value: 1
+
+  - name: The lab alert fires during an outage and clears after recovery
+    interval: 5s
+    input_series:
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="200"}'
+        values: "0+50x24 1200x24 1200+50x48"
+      - series: 'http_requests_total{service="stock-api",method="GET",route="/api/stock/{sku}",status="503"}'
+        values: "0x24 0+50x24 1200x48"
+    alert_rule_test:
+      - {alertname: LabStockApiErrorsShortWindow, eval_time: 2m, exp_alerts: []}
+      - alertname: LabStockApiErrorsShortWindow
+        eval_time: 4m
+        exp_alerts:
+          - exp_labels: {severity: warning, service: stock-api, scope: lab}
+            exp_annotations:
+              summary: Stock API is failing 100% of requests
+              description: The 5xx ratio over the last minute is above 5%. Check the inventory dependency first.
+      - {alertname: LabStockApiErrorsShortWindow, eval_time: 6m, exp_alerts: []}
 
   - name: A target that goes down fires, then clears
     interval: 15s

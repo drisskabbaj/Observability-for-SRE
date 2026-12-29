@@ -56,6 +56,10 @@ The long window shows that the problem matters. The short window shows that it i
 
 **Low traffic.** With 20 requests in an hour, one failure is a burn rate of 50. The minimum request counts stop that from paging anyone. The cost is that a full outage in very light traffic does not trigger these alerts, so `TargetDown` works without traffic.
 
+## Lab alert
+
+`LabStockApiErrorsShortWindow` fires when more than 5% of requests fail over one minute. It lets the drill finish in minutes. It is not an objective and does not change the 30-day window.
+
 ## Incomplete history
 
 Until Prometheus has collected 30 days of data, the 30-day figures describe only the collected period. The **Collected history** panel on the Reliability dashboard shows how long that is. A short outage in a new lab can overspend the budget because there is little healthy traffic to compare it with.

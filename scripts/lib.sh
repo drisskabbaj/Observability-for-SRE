@@ -24,6 +24,8 @@ GRAFANA_PASSWORD=$(setting GRAFANA_ADMIN_PASSWORD "")
 STOCK_ROUTE='/api/stock/{sku}'
 export API_URL STOCK_ROUTE
 
+now() { date -u +%Y-%m-%dT%H:%M:%S.%3NZ; }
+
 # poll SECONDS DESCRIPTION COMMAND...  Prints the output of the first success.
 poll() {
   local limit=$1 what=$2 output
@@ -70,4 +72,9 @@ tempo_trace() {
       {service: $service, name, kind, status: (.status.code // "STATUS_CODE_UNSET"),
        exceptions: [.events[]? | select(.name == "exception") | .attributes[] |
          select(.key == "exception.type").value.stringValue]}] | select(length > 0)'
+}
+
+notifications() {
+  docker compose exec -T webhook python -c \
+    "import urllib.request as r; print(r.urlopen('http://127.0.0.1:8080/alerts', timeout=3).read().decode())"
 }

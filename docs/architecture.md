@@ -10,6 +10,8 @@ Each call to inventory has a one-second limit per network operation and a cap of
 
 The API health check uses `/healthz`, not `/readyz`. If it used readiness, an inventory outage would also mark the API as unhealthy, although it is working as designed by returning 503.
 
+There is no endpoint that injects faults. The drill stops a container, so the public API has no feature that could be abused.
+
 ## Telemetry path
 
 | Signal | Path | Reason |

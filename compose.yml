@@ -148,6 +148,20 @@ services:
     volumes:
       - ./load:/load:ro
 
+  traffic:
+    <<: *hardening
+    image: grafana/k6:2.4.0
+    profiles: [incident]
+    restart: "no"
+    command: ["run", "--quiet", "/load/incident.js"]
+    environment:
+      K6_NO_USAGE_REPORT: "true"
+      BASE_URL: http://api:8000
+      SKU: ${LOAD_SKU:-KB-1001}
+      RATE: ${INCIDENT_RATE:-5}
+    volumes:
+      - ./load:/load:ro
+
 volumes:
   prometheus-data:
   alertmanager-data:
