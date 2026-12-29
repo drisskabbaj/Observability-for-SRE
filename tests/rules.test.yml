@@ -132,6 +132,7 @@ tests:
             exp_annotations:
               summary: Stock API availability budget is burning at 20.0 times the allowed rate
               description: The 1h and 5m windows both exceed 14.4. Sustained, this uses 2% of the 30-day budget in one hour.
+              runbook_url: https://github.com/drisskabbaj/Observability-for-SRE/blob/main/docs/incident-runbook.md#stockapiavailabilityburnfast
       - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h10m, exp_alerts: []}
 
   # 1 failure in 40 requests is 2.5%, or 25 times the allowed rate, but only 40 requests.
@@ -171,6 +172,7 @@ tests:
             exp_annotations:
               summary: Stock API latency budget is burning at 20.0 times the allowed rate
               description: The 1h and 5m windows both exceed 14.4. Sustained, this uses 2% of the 30-day budget in one hour.
+              runbook_url: https://github.com/drisskabbaj/Observability-for-SRE/blob/main/docs/incident-runbook.md#stockapilatencyburnfast
       - {alertname: StockApiAvailabilityBurnFast, eval_time: 1h, exp_alerts: []}
 
   # 0.8% errors is 8 times the allowed rate: above the medium and slow pairs, below the fast one.
@@ -206,6 +208,7 @@ tests:
             exp_annotations:
               summary: Stock API is failing 100% of requests
               description: The 5xx ratio over the last minute is above 5%. Check the inventory dependency first.
+              runbook_url: https://github.com/drisskabbaj/Observability-for-SRE/blob/main/docs/incident-runbook.md#labstockapierrorsshortwindow
       - {alertname: LabStockApiErrorsShortWindow, eval_time: 6m, exp_alerts: []}
 
   - name: A target that goes down fires, then clears
@@ -224,6 +227,7 @@ tests:
             exp_annotations:
               summary: Prometheus cannot scrape inventory
               description: inventory:8001 has failed every scrape for 30 seconds.
+              runbook_url: https://github.com/drisskabbaj/Observability-for-SRE/blob/main/docs/incident-runbook.md#targetdown
       - {alertname: TargetDown, eval_time: 6m, exp_alerts: []}
 
   - name: An expected target that disappears is reported
@@ -242,3 +246,4 @@ tests:
             exp_annotations:
               summary: Prometheus has no inventory target
               description: The target is not in the scrape configuration, so TargetDown cannot fire for it.
+              runbook_url: https://github.com/drisskabbaj/Observability-for-SRE/blob/main/docs/incident-runbook.md#targetmissing
