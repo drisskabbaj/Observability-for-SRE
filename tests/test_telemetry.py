@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 import api
 import inventory
+import webhook
 
 TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
 TRACEPARENT = {"traceparent": f"00-{TRACE_ID}-00f067aa0ba902b7-01"}
@@ -151,3 +152,18 @@ def test_histogram_has_the_objective_bucket_and_zeroed_series():
     assert any('le="0.3"' in x and 'service="stock-api"' in x for x in buckets)
     for status in ("200", "503"):
         assert any(f'status="{status}"' in x and ROUTE in x for x in buckets)
+
+
+def test_webhook_keeps_firing_and_resolved_notifications():
+    alert = {
+        "labels": {"alertname": "Example"},
+        "annotations": {"summary": "Example"},
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "0001-01-01T00:00:00Z",
+    }
+    webhook.received.clear()
+    with TestClient(webhook.app) as client:
+        for status in ("firing", "resolved"):
+            body = {"alerts": [{**alert, "status": status}]}
+            assert client.post("/alerts", json=body).json() == {"accepted": 1}
+        assert [a["status"] for a in client.get("/alerts").json()] == ["firing", "resolved"]

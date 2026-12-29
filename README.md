@@ -14,6 +14,7 @@ flowchart LR
     collector --> loki[Loki]
     prometheus[Prometheus] -- scrapes --> api
     prometheus -- scrapes --> inventory
+    prometheus --> alertmanager[Alertmanager] --> webhook[Webhook receiver]
     grafana[Grafana] --> prometheus
     grafana --> loki
     grafana --> tempo
@@ -22,7 +23,7 @@ flowchart LR
 | Component | Responsibility |
 | --- | --- |
 | FastAPI services | Answer stock requests and report metrics, logs and traces that share one trace ID |
-| Prometheus | Measure availability and latency objectives and evaluate burn-rate alerts |
+| Prometheus and Alertmanager | Measure availability and latency objectives, then send burn-rate alerts |
 | OpenTelemetry Collector, Loki and Tempo | Receive and store logs and traces |
 | Grafana | Show the dashboards and link each error log to its trace |
 
@@ -90,10 +91,10 @@ The targets are 99.9% availability and 99% of requests within 300 ms, both over 
 ## Limits
 
 - This is a local lab, not a production deployment. Everything runs on one machine with one copy of each service.
-- Traffic inside the Compose network is not encrypted, and Prometheus has no login. Published ports are bound to loopback for that reason.
+- Traffic inside the Compose network is not encrypted, and Prometheus and Alertmanager have no login. Published ports are bound to loopback for that reason.
 - Requests that never reach the API are not counted in the objectives.
 - After an outage, the longer burn-rate alerts can stay active for hours because their windows still contain the outage.
-- Alerts are visible in Prometheus but are not sent anywhere yet.
+- The webhook keeps notifications in memory only. A real service would page someone.
 - Every trace is kept, which would be too expensive under real traffic.
 
 [MIT license](LICENSE)

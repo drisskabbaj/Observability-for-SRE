@@ -44,4 +44,4 @@ Prometheus keeps more than 30 days so that the objective window can fill. If the
 
 ## Network
 
-Only the API, Grafana and Prometheus publish ports, all on `127.0.0.1`. Inventory, the Collector, Loki and Tempo are reachable only inside the Compose network.
+Only the API, Grafana, Prometheus and Alertmanager publish ports, all on `127.0.0.1`. Inventory, the Collector, Loki, Tempo and the webhook are reachable only inside the Compose network.
