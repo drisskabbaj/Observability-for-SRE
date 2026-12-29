@@ -45,3 +45,5 @@ Prometheus keeps more than 30 days so that the objective window can fill. If the
 ## Network
 
 Only the API, Grafana, Prometheus and Alertmanager publish ports, all on `127.0.0.1`. Inventory, the Collector, Loki, Tempo and the webhook are reachable only inside the Compose network.
+
+Loki and Tempo images contain no shell, so Compose cannot run a health check inside them. `scripts/wait-ready.sh` checks every readiness endpoint from the API container instead.

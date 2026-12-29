@@ -1,21 +1,21 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help up test down
+.PHONY: help up test verify down
 
 help:
-	@echo "Targets: up test down"
+	@echo "Targets: up test verify down"
 
 .env:
 	bash scripts/create-env.sh
 
 up: .env
-	docker compose up -d --build --wait
-	@echo "Stock API:  http://127.0.0.1:8000/api/stock/KB-1001"
-	@echo "Grafana:    http://127.0.0.1:3000 (user admin, password in .env)"
-	@echo "Prometheus: http://127.0.0.1:9090"
+	bash scripts/start.sh
 
 test: .env
 	bash scripts/test.sh
+
+verify:
+	bash scripts/verify.sh
 
 down: .env
 	docker compose down

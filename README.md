@@ -31,12 +31,12 @@ The [architecture notes](docs/architecture.md) explain the design decisions.
 
 ## Requirements
 
-Docker with Compose v2, Bash, GNU Make, curl and Python 3.11 or later with `venv`. Plan for about 4 GB of free memory and 8 GB of free disk space.
+Docker with Compose v2, Bash, GNU Make, curl, jq and Python 3.11 or later with `venv`. Plan for about 4 GB of free memory and 8 GB of free disk space.
 
 **Ubuntu or Debian:** install [Docker Engine](https://docs.docker.com/engine/install/), then:
 
 ```bash
-sudo apt install make curl python3-venv
+sudo apt install make curl jq python3-venv
 ```
 
 **Windows:** install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL2 backend and turn on WSL integration for your distribution. Run the same `apt` command and all commands below inside WSL. Clone the repository into the WSL file system, for example under `~/`, because access to `/mnt/c` is slow.
@@ -76,6 +76,7 @@ In **Recent errors**, expand the 503 line and select **Open trace**. The trace h
 | --- | --- |
 | `make up` | Start the stack, wait until it is ready and print the local URLs |
 | `make test` | Run service tests, configuration checks and alert rule tests |
+| `make verify` | Follow one real request through metrics, logs, traces and Grafana |
 | `make down` | Stop everything and keep the data |
 
 To delete all collected data:

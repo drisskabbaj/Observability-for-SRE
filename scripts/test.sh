@@ -15,7 +15,7 @@ docker compose config --quiet
 for file in observability/grafana/dashboards/*.json; do
   python3 -m json.tool "$file" >/dev/null
 done
-.venv/bin/shellcheck scripts/*.sh
+.venv/bin/shellcheck -x -P SCRIPTDIR scripts/*.sh
 
 # Each tool checks its own configuration with the image the stack uses.
 tool() { docker compose run --rm --no-deps -T -v "$PWD:/work:ro" "$@"; }
