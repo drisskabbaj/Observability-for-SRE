@@ -6,7 +6,7 @@ A client asks a public API for the stock of a product. The API gets the answer f
 
 ```mermaid
 flowchart LR
-    client[Client] --> api[Stock API]
+    client[Client or k6] --> api[Stock API]
     api --> inventory[Inventory service]
     api -. traces and logs .-> collector[OTel Collector]
     inventory -. traces and logs .-> collector
@@ -26,6 +26,7 @@ flowchart LR
 | Prometheus and Alertmanager | Measure availability and latency objectives, then send burn-rate alerts |
 | OpenTelemetry Collector, Loki and Tempo | Receive and store logs and traces |
 | Grafana | Show the dashboards and link each error log to its trace |
+| k6 | Generate traffic |
 
 The [architecture notes](docs/architecture.md) explain the design decisions.
 
@@ -77,12 +78,13 @@ In **Recent errors**, expand the 503 line and select **Open trace**. The trace h
 | `make up` | Start the stack, wait until it is ready and print the local URLs |
 | `make test` | Run service tests, configuration checks and alert rule tests |
 | `make verify` | Follow one real request through metrics, logs, traces and Grafana |
+| `make load` | Run a one-minute k6 baseline and save the result in `artifacts/` |
 | `make down` | Stop everything and keep the data |
 
 To delete all collected data:
 
 ```bash
-docker compose down --volumes
+docker compose --profile load down --volumes
 ```
 
 ## Objectives

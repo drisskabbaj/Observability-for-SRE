@@ -1,9 +1,9 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help up test verify down
+.PHONY: help up test verify load down
 
 help:
-	@echo "Targets: up test verify down"
+	@echo "Targets: up test verify load down"
 
 .env:
 	bash scripts/create-env.sh
@@ -14,8 +14,9 @@ up: .env
 test: .env
 	bash scripts/test.sh
 
-verify:
-	bash scripts/verify.sh
+verify load:
+	bash scripts/$@.sh
 
+# Stops every optional service too. Volumes are kept.
 down: .env
-	docker compose down
+	docker compose --profile load down

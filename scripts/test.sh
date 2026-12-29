@@ -10,7 +10,7 @@ echo "Service tests"
 .venv/bin/python -m pytest -q tests
 
 echo "Files and scripts"
-docker compose config --quiet
+docker compose --profile load config --quiet
 .venv/bin/yamllint --strict .
 for file in observability/grafana/dashboards/*.json; do
   python3 -m json.tool "$file" >/dev/null
@@ -26,6 +26,7 @@ tool --entrypoint amtool alertmanager check-config /etc/alertmanager/alertmanage
 tool collector validate --config=/etc/otelcol-contrib/config.yaml
 tool loki -config.file=/etc/loki/loki.yml -verify-config
 tool tempo -config.file=/etc/tempo/tempo.yml -config.verify=true
+tool k6 inspect /load/baseline.js >/dev/null
 
 echo "Alert rules"
 tool -w /work/tests --entrypoint promtool prometheus test rules rules.test.yml

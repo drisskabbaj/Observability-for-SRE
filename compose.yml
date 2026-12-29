@@ -133,6 +133,21 @@ services:
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
 
+  k6:
+    <<: *hardening
+    image: grafana/k6:2.4.0
+    profiles: [load]
+    restart: "no"
+    command: ["run", "--quiet", "/load/baseline.js"]
+    environment:
+      K6_NO_USAGE_REPORT: "true"
+      BASE_URL: http://api:8000
+      SKU: ${LOAD_SKU:-KB-1001}
+      RATE: ${LOAD_RATE:-10}
+      DURATION: ${LOAD_DURATION:-60s}
+    volumes:
+      - ./load:/load:ro
+
 volumes:
   prometheus-data:
   alertmanager-data:
