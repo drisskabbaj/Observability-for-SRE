@@ -1,0 +1,50 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: 97a22f6eac3241e39c2558d1888e41b6
+      name: Templates/Stock API
+  templates:
+    - uuid: 7705549fa10d47ee9a3405f979f5a0ee
+      template: Stock API availability
+      name: Stock API availability
+      description: >-
+        Outside-in HTTP check of the public stock route. Application metrics stay in Prometheus.
+      groups:
+        - name: Templates/Stock API
+      httptests:
+        - uuid: ab655ef650d841b4ac85cf5111fb46c9
+          name: Stock lookup
+          delay: 30s
+          steps:
+            - name: Get stock
+              url: '{$STOCK_API.URL}/api/stock/{$STOCK_API.SKU}'
+              timeout: 5s
+              required: quantity
+              status_codes: '200'
+          tags:
+            - tag: component
+              value: stock-api
+      macros:
+        - macro: '{$STOCK_API.SKU}'
+          value: KB-1001
+          description: A SKU that exists in the catalogue
+        - macro: '{$STOCK_API.URL}'
+          value: 'http://api:8000'
+          description: Base URL without a trailing slash
+  triggers:
+    - uuid: e838cea3ba7346b09b234ce658d27156
+      expression: 'min(/Stock API availability/web.test.fail[Stock lookup],#3)>0'
+      name: Stock API has failed three checks in a row
+      priority: HIGH
+      description: The stock request did not return HTTP 200 with a quantity in the last three checks.
+      tags:
+        - tag: scope
+          value: availability
+  graphs:
+    - uuid: 72d26f28e87840c487e818067bd2dfa9
+      name: Stock API response time
+      graph_items:
+        - color: 1F77B4
+          item:
+            host: Stock API availability
+            key: 'web.test.time[Stock lookup,Get stock,resp]'

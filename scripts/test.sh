@@ -11,6 +11,7 @@ echo "Service tests"
 
 echo "Files and scripts"
 docker compose --profile load --profile incident config --quiet
+docker compose -f compose.yml -f compose.zabbix.yml config --quiet
 .venv/bin/yamllint --strict .
 for file in observability/grafana/dashboards/*.json; do
   python3 -m json.tool "$file" >/dev/null

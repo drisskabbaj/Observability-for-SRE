@@ -1,9 +1,10 @@
 .DEFAULT_GOAL := help
+ALL_FILES := docker compose -f compose.yml -f compose.zabbix.yml
 
-.PHONY: help up test verify load incident recovery down
+.PHONY: help up test verify load incident recovery zabbix down
 
 help:
-	@echo "Targets: up test verify load incident recovery down"
+	@echo "Targets: up test verify load incident recovery zabbix down"
 
 .env:
 	bash scripts/create-env.sh
@@ -20,6 +21,10 @@ verify load incident:
 recovery: .env
 	bash scripts/recovery-drill.sh
 
+zabbix: .env
+	$(ALL_FILES) up -d --build
+	@echo "Zabbix is starting. Next steps: docs/zabbix.md"
+
 # Stops every optional service too. Volumes are kept.
 down: .env
-	docker compose --profile load --profile incident down
+	$(ALL_FILES) --profile load --profile incident down
