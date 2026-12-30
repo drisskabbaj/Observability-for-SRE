@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Service tests, configuration checks and rule tests
+        run: make test
+
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: stock-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the stack
+        run: make up
+      - name: Follow one request through every signal
+        run: make verify
+      - name: Run the load baseline
+        run: make load
+        env:
+          LOAD_DURATION: 30s
+      - name: Run the incident drill
+        run: make incident
+        timeout-minutes: 10
+      - name: Stop the stack
+        run: make down
+      - name: Run the recovery drill
+        run: make recovery
+        timeout-minutes: 10
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          mkdir -p artifacts
+          docker compose --profile load --profile incident ps --all > artifacts/containers.txt || true
+          docker compose --profile load --profile incident logs --no-color --tail 300 > artifacts/containers.log || true
+          # The generated passwords must not leave the runner.
+          sed -n 's/^[A-Z_]*PASSWORD=//p' .env | while read -r secret; do
+            [ -z "$secret" ] || sed -i "s/$secret/[removed]/g" artifacts/*
+          done
+      - name: Upload reports and diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stack-reports
+          path: artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean up
+        if: always()
+        run: docker compose --profile load --profile incident down --volumes --remove-orphans

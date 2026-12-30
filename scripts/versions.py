@@ -1,4 +1,4 @@
-"""Keep image and package versions aligned with versions.yml."""
+"""Keep image, package and CI versions aligned with versions.yml."""
 
 import argparse
 import json
@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = "# Generated from versions.yml by make sync-versions.\n"
 IMAGE_FILES = ["app/Dockerfile", "compose.yml", "compose.zabbix.yml", "docs/recovery.md"]
+WORKFLOW = ".github/workflows/ci.yml"
 
 
 def read(name):
@@ -20,7 +21,7 @@ def requirements(packages):
 
 
 def expected_files(versions):
-    files = {name: read(name) for name in IMAGE_FILES}
+    files = {name: read(name) for name in [*IMAGE_FILES, WORKFLOW]}
 
     def replace(names, pattern, value):
         found = 0
@@ -32,6 +33,12 @@ def expected_files(versions):
 
     for image, tag in versions["images"].items():
         replace(IMAGE_FILES, rf"((?:^FROM |image: | ){re.escape(image)}:)[\w.-]+", tag)
+
+    python = ".".join(versions["images"]["python"].split(".")[:2])
+    replace([WORKFLOW], r"(python-version: ).+$", f'"{python}"')
+    replace([WORKFLOW], r"(runs-on: ).+$", versions["runner"])
+    for action, ref in versions["actions"].items():
+        replace([WORKFLOW], rf"(uses: {re.escape(action)}@).+$", ref)
 
     files["app/requirements.txt"] = HEADER + requirements(versions["app_packages"])
     files["tests/requirements.txt"] = (
