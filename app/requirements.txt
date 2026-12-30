@@ -1,3 +1,4 @@
+# Generated from versions.yml by make sync-versions.
 fastapi==0.168.4
 httpx==0.29.0
 opentelemetry-exporter-otlp-proto-http==1.46.2

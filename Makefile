@@ -1,10 +1,13 @@
 .DEFAULT_GOAL := help
 ALL_FILES := docker compose -f compose.yml -f compose.zabbix.yml
 
-.PHONY: help up test verify load incident recovery zabbix down
+.PHONY: help sync-versions up test verify load incident recovery zabbix down
 
 help:
-	@echo "Targets: up test verify load incident recovery zabbix down"
+	@echo "Targets: up test verify load incident recovery zabbix down sync-versions"
+
+sync-versions:
+	python3 scripts/versions.py sync
 
 .env:
 	bash scripts/create-env.sh

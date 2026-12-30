@@ -1,0 +1,33 @@
+---
+{
+  "images": {
+    "python": "3.13.18-slim-trixie",
+    "prom/prometheus": "v3.17.0",
+    "prom/alertmanager": "v0.35.1",
+    "otel/opentelemetry-collector-contrib": "0.167.0",
+    "grafana/loki": "3.7.11",
+    "grafana/tempo": "3.1.2",
+    "grafana/grafana": "13.4.1",
+    "grafana/k6": "2.4.0",
+    "postgres": "17.12-alpine",
+    "zabbix/zabbix-server-pgsql": "alpine-8.0.1",
+    "zabbix/zabbix-web-nginx-pgsql": "alpine-8.0.1",
+    "alpine": "3.22"
+  },
+  "app_packages": {
+    "fastapi": "0.168.4",
+    "httpx": "0.29.0",
+    "opentelemetry-exporter-otlp-proto-http": "1.46.2",
+    "opentelemetry-instrumentation-fastapi": "0.67b2",
+    "opentelemetry-instrumentation-httpx": "0.67b2",
+    "opentelemetry-sdk": "1.46.2",
+    "prometheus-client": "0.27.0",
+    "uvicorn": "0.58.0"
+  },
+  "test_packages": {
+    "httpx2": "2.18.2",
+    "pytest": "9.2.0",
+    "shellcheck-py": "0.12.0.1",
+    "yamllint": "1.38.0"
+  }
+}

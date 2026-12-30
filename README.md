@@ -86,6 +86,7 @@ The [incident runbook](docs/incident-runbook.md) covers every alert.
 | `make recovery` | Rebuild the stack in a separate temporary project and verify it |
 | `make zabbix` | Add the optional [Zabbix check](docs/zabbix.md) |
 | `make down` | Stop everything and keep the data |
+| `make sync-versions` | Copy the versions in [versions.yml](versions.yml) to the files that use them |
 
 `make recovery` runs a second copy of the stack, so run `make down` first if memory is short. The [recovery guide](docs/recovery.md) covers backup and restore. To delete all collected data:
 
