@@ -70,9 +70,13 @@ docker compose start inventory
 
 Go to **Dashboards > Stock API > Service overview**.
 
+![Service overview dashboard during an inventory outage](docs/images/service-overview.png)
+
 In **Recent errors**, expand the 503 line and select **Open trace**. The trace has a failed client span and no inventory span, because the request never arrived.
 
-The [incident runbook](docs/incident-runbook.md) covers every alert.
+![Trace of a failed stock request](docs/images/trace.png)
+
+The [incident runbook](docs/incident-runbook.md) covers every alert and shows the same outage in Prometheus and Alertmanager.
 
 ## Commands
 

@@ -11,6 +11,8 @@ Zabbix adds an outside-in HTTP check. It does not repeat the Prometheus metrics.
 5. The macro `{$STOCK_API.URL}` is `http://api:8000`. Override it on the host to check another address.
 6. To test it, run `docker compose stop inventory`. After three failed checks, the problem appears under **Monitoring > Problems**. Run `docker compose start inventory` to clear it.
 
+![Zabbix problem while inventory is stopped](images/zabbix.png)
+
 ## Remove
 
 To remove Zabbix but keep the rest of the stack, including its data:

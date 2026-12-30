@@ -28,6 +28,16 @@ How to read the result:
 | Failed client span with a timeout, and an inventory span | Inventory received the request but answered too slowly. |
 | Inventory span with an error | Inventory failed while handling the request. |
 
+## During an outage
+
+With inventory stopped, Prometheus shows which alerts are firing at <http://localhost:9090/alerts>:
+
+![Firing alerts in Prometheus](images/prometheus.png)
+
+Alertmanager shows what it sent to the webhook at <http://localhost:9093>:
+
+![Active alerts in Alertmanager](images/alertmanager.png)
+
 ## LabStockApiErrorsShortWindow
 
 - **First check:** `docker compose ps --all inventory`
