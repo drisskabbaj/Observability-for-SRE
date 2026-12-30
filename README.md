@@ -26,7 +26,7 @@ flowchart LR
 | Prometheus and Alertmanager | Measure availability and latency objectives, then send burn-rate alerts |
 | OpenTelemetry Collector, Loki and Tempo | Receive and store logs and traces |
 | Grafana | Show the dashboards and link each error log to its trace |
-| k6 and Bash | Generate traffic and run the outage drill |
+| k6 and Bash | Generate traffic, run the outage drill and rebuild the stack from Git |
 
 The [architecture notes](docs/architecture.md) explain the design decisions.
 
@@ -82,9 +82,10 @@ The [incident runbook](docs/incident-runbook.md) covers every alert.
 | `make verify` | Follow one real request through metrics, logs, traces and Grafana |
 | `make load` | Run a one-minute k6 baseline and save the result in `artifacts/` |
 | `make incident` | Stop inventory under traffic, check the alert, log and trace, restart it and write a report in `artifacts/` |
+| `make recovery` | Rebuild the stack in a separate temporary project and verify it |
 | `make down` | Stop everything and keep the data |
 
-To delete all collected data:
+`make recovery` runs a second copy of the stack, so run `make down` first if memory is short. The [recovery guide](docs/recovery.md) covers backup and restore. To delete all collected data:
 
 ```bash
 docker compose --profile load --profile incident down --volumes

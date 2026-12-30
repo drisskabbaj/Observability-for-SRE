@@ -1,9 +1,9 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help up test verify load incident down
+.PHONY: help up test verify load incident recovery down
 
 help:
-	@echo "Targets: up test verify load incident down"
+	@echo "Targets: up test verify load incident recovery down"
 
 .env:
 	bash scripts/create-env.sh
@@ -16,6 +16,9 @@ test: .env
 
 verify load incident:
 	bash scripts/$@.sh
+
+recovery: .env
+	bash scripts/recovery-drill.sh
 
 # Stops every optional service too. Volumes are kept.
 down: .env
